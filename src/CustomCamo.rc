@@ -1,8 +1,8 @@
-// CustomCamo.dll resources: the camo picture (512x512, the camo list entry and menu swatch) and the
-// version block. build.bat makes the swatch from Assets\camo.*.
+// CustomCamo.dll resources: build\gen\camos.rc (written by build.bat: NAMES, the camo pictures' file names
+// one per line in slice order, and SWATCH0.. their 512x512 pictures, the camo list entries and menu
+// swatches) and the version block.
 #include "version.h"
-
-SWATCH RCDATA "build\\gen\\swatch_512.png"
+#include "build\\gen\\camos.rc"
 
 1 VERSIONINFO
 FILEVERSION CUSTOMCAMO_VERSION_NUM

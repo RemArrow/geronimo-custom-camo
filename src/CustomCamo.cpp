@@ -28,38 +28,57 @@ using namespace gml;
 
 GML_PLUGIN("com.remarrow.customcamo", "Custom Camo", CUSTOMCAMO_VERSION);
 
-static constexpr int kGameCamos = 23;  // the game's camo array slices; ours is slice 23
+static constexpr int kGameCamos = 23;  // the game's camo array slices; ours are slices 23, 24, ...
 static ConfigEntry<std::string> s_name, s_copyFrom;
 static ConfigEntry<float> s_tiling;
-static GUObject* s_tile = nullptr;     // runtime Texture2D of the camo: our entry in the camo list
-static bool s_listOk = false;          // our tile is the camo list's slice 23
+struct Camo { std::string name; GUObject* tile; };  // tile: runtime Texture2D, our entry in the camo list
+static std::vector<Camo> s_camos;      // in slice order (build\gen\names.txt)
+static bool s_listOk = false;          // our tiles are the camo list's slices 23...
 
 // ------------------------------------------------------------------ the camo list
 
-static GUObject* Tile() {
-    if (s_tile) return s_tile;
-    Blob b = Resource("SWATCH");
-    if (!b) { Error("the camo picture is missing from the DLL"); return nullptr; }
-    s_tile = API->ImportTextureFromMemory(b.data, b.size, "CustomCamo");
-    if (!s_tile) Error("could not make the camo texture");
-    return s_tile;
+// The camos built into the DLL: NAMES (one file name per line, in slice order) and SWATCH0.. their pictures.
+// The one from Assets\camo.* takes its name from [Camo] Name; the others are named after their file.
+static bool Tiles() {
+    if (!s_camos.empty()) return true;
+    Blob names = Resource("NAMES");
+    if (!names) { Error("the camo list is missing from the DLL"); return false; }
+    std::string all((const char*)names.data, names.size);
+    size_t at = 0;
+    for (int i = 0; at < all.size(); i++) {
+        size_t nl = all.find('\n', at);
+        std::string n = all.substr(at, nl == std::string::npos ? std::string::npos : nl - at);
+        at = nl == std::string::npos ? all.size() : nl + 1;
+        while (!n.empty() && (n.back() == '\r' || n.back() == ' ')) n.pop_back();
+        if (n.empty()) { i--; continue; }
+        Blob b = Resource(std::format("SWATCH{}", i).c_str());
+        GUObject* t = b ? API->ImportTextureFromMemory(b.data, b.size, n.c_str()) : nullptr;
+        if (!t) { Error("could not make the texture for camo '{}'", n); s_camos.clear(); return false; }
+        s_camos.push_back({_stricmp(n.c_str(), "camo") == 0 ? s_name.Value() : n, t});
+    }
+    return !s_camos.empty();
 }
 
 static void AddToCamoList(Object gi) {
     auto* raw = (GML_TArray*)gi.PropPtr("Camos");
-    if (!raw || !Tile()) return;
+    if (!raw || !Tiles()) return;
     TArrayView<GUObject*> list{raw};
-    if (list.Contains(s_tile)) {
-        s_listOk = list[kGameCamos] == s_tile;
+    if (list.Contains(s_camos[0].tile)) {
+        s_listOk = true;
+        for (size_t i = 0; i < s_camos.size(); i++)
+            if (list.Num() <= kGameCamos + (int)i || list[kGameCamos + (int)i] != s_camos[i].tile) s_listOk = false;
         return;
     }
     if (list.Num() != kGameCamos) {
         Error("the game's camo list has {} entries, not {}: this camo array was built for another version of "
-              "the game, so the camo isn't added (its slice wouldn't match)", list.Num(), kGameCamos);
+              "the game, so no camo is added (the slices wouldn't match)", list.Num(), kGameCamos);
         return;
     }
-    s_listOk = list.Add(s_tile);
-    Log("camo list: '{}' added as camo {}", s_name.Value(), kGameCamos);
+    for (size_t i = 0; i < s_camos.size(); i++) {
+        if (!list.Add(s_camos[i].tile)) { Error("could not add camo '{}'", s_camos[i].name); return; }
+        Log("camo list: '{}' added as camo {}", s_camos[i].name, kGameCamos + i);
+    }
+    s_listOk = true;
 }
 
 // ------------------------------------------------------------------ map insertion
@@ -140,7 +159,9 @@ static uint8_t* MapAppend(MapView& m, uint64_t key, int from, int valueSize) {
     m.HashIndex(i) = 0;
     for (int b = 0; b < m.HashSize(); b++) {  // every chain's tail now leads to it
         int32_t* link = &m.Buckets()[b];
-        while (*link != -1) link = &m.HashNext(*link);
+        // A chain that already reaches it shares its tail with one linked earlier in this loop (an element
+        // appended before ours sits at the end of every chain): stop there, or the chain would loop.
+        while (*link != -1 && *link != i) link = &m.HashNext(*link);
         *link = i;
     }
     m.Bits()[i / 32] |= 1u << (i % 32);
@@ -159,8 +180,9 @@ static std::string NameStr(uint64_t n) {
 
 static int s_items = 0;  // kit items given the option
 
-// One kit item: if it offers camos, add ours as a copy of its `CopyFrom` option (or its first camo).
-static void AddOption(Object item) {
+// One kit item: if it offers camos, add each of ours as a copy of its `CopyFrom` option (or its first camo).
+// All in one pass: once one is appended the map no longer passes CheckMap (that element ends every chain).
+static void AddOptions(Object item) {
     GFProperty* prop = API->FindProperty(item.Struct(), "Colors");
     void* map = item.PropPtr("Colors");
     GML_PropInfo mi{}, vi{};
@@ -173,10 +195,18 @@ static void AddOption(Object item) {
     int pairSize = (vi.offset + vi.size + 7) & ~7;  // the value struct holds a pointer: 8-byte aligned
     MapView m{(uint8_t*)map, pairSize + 8, vi.offset, pairSize};
     if (m.Num() == 0) return;
-    uint64_t ours = API->MakeName(s_name.Value().c_str());
-    for (int i = 0; i < m.Num(); i++)
-        if (m.Used(i) && m.Key(i) == ours) return;  // already has it
+    int have = 0;
+    for (auto& c : s_camos) {
+        uint64_t key = API->MakeName(c.name.c_str());
+        for (int i = 0; i < m.Num(); i++)
+            if (m.Used(i) && m.Key(i) == key) { have++; break; }
+    }
+    if (have == (int)s_camos.size()) return;  // done already
     static std::set<GUObject*> warned;
+    if (have > 0) {  // some but not all: its chains already end in ours, so nothing more can be checked or added
+        if (warned.insert(item.ptr).second) Warn("{}: has {} of the {} camos already - not touched", item.Name(), have, s_camos.size());
+        return;
+    }
     if (std::string why = CheckMap(m); !why.empty()) {
         if (warned.insert(item.ptr).second) Warn("{}: its Colors map isn't as expected ({}) - not touched", item.Name(), why);
         return;
@@ -192,12 +222,14 @@ static void AddOption(Object item) {
     }
     if (firstCamo < 0) return;  // plain colours only: this item doesn't take camo
     if (from < 0) from = firstCamo;
-    uint8_t* v = MapAppend(m, ours, from, vi.size);
-    if (!v) { Warn("{}: no room to add the option", item.Name()); return; }
-    At<GUObject*>(v, ti.offset) = s_tile;
-    if (hasTiling && s_tiling.Value() > 0) At<float>(v, li.offset) = s_tiling.Value();
+    for (auto& c : s_camos) {
+        uint8_t* v = MapAppend(m, API->MakeName(c.name.c_str()), from, vi.size);
+        if (!v) { Warn("{}: no room to add '{}'", item.Name(), c.name); return; }
+        At<GUObject*>(v, ti.offset) = c.tile;
+        if (hasTiling && s_tiling.Value() > 0) At<float>(v, li.offset) = s_tiling.Value();
+        Log("{}: '{}' added ({} options), trim tints from '{}'", item.Name(), c.name, m.Num(), NameStr(m.Key(from)));
+    }
     s_items++;
-    Log("{}: '{}' added ({} options), trim tints from '{}'", item.Name(), s_name.Value(), m.Num(), NameStr(m.Key(from)));
 }
 
 static void AddEverywhere() {
@@ -205,12 +237,13 @@ static void AddEverywhere() {
         if (Object gi = FindFirstOf("BP_GameInstance_C")) AddToCamoList(gi);
         if (!s_listOk) return;
     }
-    for (auto& item : FindAllOf("OutfitItem_C")) AddOption(item);
+    for (auto& item : FindAllOf("OutfitItem_C")) AddOptions(item);
 }
 
 GML_AWAKE() {
     s_name = Config.Bind("Camo", "Name", "Custom Camo",
-        "The camo's name in the kit station's colour menu (and in saved kits: renaming it makes kits saved\n"
+        "The name in the kit station's colour menu of the camo built from Assets\\camo.* (the other camos are\n"
+        "named after their picture's file name). Saved kits use it too: renaming it makes kits saved\n"
         "with the old name fall back to the item's default colour).");
     s_copyFrom = Config.Bind("Camo", "CopyTintsFrom", "Flecktarn",
         "The existing camo option whose settings are copied for each item: the tints of the item's trim\n"
@@ -231,6 +264,6 @@ GML_AWAKE() {
         next = GetTickCount64() + 2000;
         AddEverywhere();
     });
-    Log("Custom Camo {} - adds '{}' to every kit item that takes camo", CUSTOMCAMO_VERSION, s_name.Value());
+    Log("Custom Camo {} - adds its camos to every kit item that takes camo", CUSTOMCAMO_VERSION);
     return 0;
 }

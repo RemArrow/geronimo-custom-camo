@@ -47,6 +47,7 @@ plugin, delete that folder.
 
 ```bat
 rem put the camo picture (a seamless tile, any size) in Assets\camo.png / .jpg / .webp
+rem every other picture in Assets\ becomes another camo, named after its file (e.g. Assets\CADPAT.png)
 build.bat install
 ```
 
@@ -85,4 +86,4 @@ Verified in game (2026-10-09):
   `DA_PlateCarrier_JPC=Custom Camo`, the option every machine with the plugin has as camo 23.
 - A kit saved with the camo shows the item's default colour on a game without the plugin.
 - Not yet checked: reloading a kit saved with the camo, and the swatch in the station's menu.
-- Only one camo per build (slice 23). More would mean more slices and entries.
+- **Several camos (0.2.0):** every picture in `Assets\` is a camo. `camo.*` comes first, as slice 23, and is named by `[Camo] Name`. The others follow in file-name order, named after their file (this build: CADPAT, slice 24). All of them are added to an item in one pass, because after the first append the map no longer passes the layout check. Verified 2026-11-15: both camos on all 47 camo items, and the CADPAT vest renders.
