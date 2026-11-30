@@ -142,7 +142,8 @@ static void Step() {
             return;
         }
         case 1: Capture("vest_custom"); Apply("CADPAT"); s_step = 10; s_at = GetTickCount64() + 3000; return;
-        case 10: Capture("vest_cadpat"); Apply("Multicam"); s_step = 2; s_at = GetTickCount64() + 3000; return;
+        case 10: Capture("vest_cadpat"); Apply("Desert Tigerstripe"); s_step = 11; s_at = GetTickCount64() + 3000; return;
+        case 11: Capture("vest_desert_tigerstripe"); Apply("Multicam"); s_step = 2; s_at = GetTickCount64() + 3000; return;
         case 2: Capture("vest_multicam"); Apply("Flecktarn"); s_step = 3; s_at = GetTickCount64() + 3000; return;
         case 3: Capture("vest_flecktarn"); Apply(camo.c_str()); s_step = 4; s_at = GetTickCount64() + 2000; return;
         case 4: Log("DEV TEST COMPLETE"); s_step = 99; return;
