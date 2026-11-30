@@ -2,4 +2,4 @@
 #pragma once
 
 #define CUSTOMCAMO_VERSION_NUM 0, 3, 0, 0
-#define CUSTOMCAMO_VERSION "0.3.0"
+#define CUSTOMCAMO_VERSION "0.4.0"

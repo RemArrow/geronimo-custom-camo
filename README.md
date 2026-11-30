@@ -1,7 +1,7 @@
 # Custom Camo for Geronimo
 
 A [GML](https://github.com/RemArrow/geronimo-mod-loader) plugin that adds camos to the kit station:
-Custom Camo, CADPAT and Desert Tigerstripe. Every kit item that offers camos (plate carriers, belts,
+Custom Camo, CADPAT, Desert Tigerstripe, Bariolage CE, CADPAT AR, CADPAT MT, Chocolate Chip, DCCU, DCP MT, ERDL and Tropentarn. Every kit item that offers camos (plate carriers, belts,
 helmets and covers, shirts, pants, gloves, the balaclava: 49 items) gets them at the end of its colour menu. Nothing else changes.
 
 ## How camo works in Geronimo
@@ -88,3 +88,4 @@ Verified in game (2026-10-09):
 - Not yet checked: reloading a kit saved with the camo, and the swatch in the station's menu.
 - **Several camos (0.2.0):** every picture in `Assets\` is a camo. `camo.*` comes first, as slice 23, and is named by `[Camo] Name`. The others follow in file-name order, named after their file (this build: CADPAT, slice 24; Desert Tigerstripe, slice 25). All of them are added to an item in one pass, because after the first append the map no longer passes the layout check. Verified 2026-11-15: both camos on all 47 camo items, and the CADPAT vest renders.
 - **Desert Tigerstripe (0.3.0):** a third camo, slice 25. The source tile is 2000x1043, so it is stacked twice vertically before scaling to the square slice (the pattern keeps its proportions). Verified 2026-11-29: added to all 49 camo items, and the JPC renders in it.
+- **Eight more camos (0.4.0):** Bariolage CE, CADPAT AR, CADPAT MT, Chocolate Chip, DCCU, DCP MT, ERDL and Tropentarn, for 11 in all (slices 23-33, in file-name order after `camo.*`). `camoprep` now repeats a long strip along its short side until it is roughly square (Chocolate Chip and ERDL 4x, CADPAT MT and Tropentarn 2x), so scaling to the square slice keeps the pattern's proportions. Verified 2026-11-30: all 11 added to all 49 camo items, and the JPC renders in each of the eight. Bariolage CE, CADPAT MT and DCCU don't tile perfectly in the source art (faint seams).

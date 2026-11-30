@@ -120,6 +120,9 @@ static void Capture(const std::string& file) {
     Log("SHOT {} (player bounds at {:.0f} {:.0f} {:.0f}, extent {:.0f} {:.0f} {:.0f})", file, o.x, o.y, o.z, ext.x, ext.y, ext.z);
 }
 
+static const char* kMore[] = {"Bariolage CE", "CADPAT AR", "CADPAT MT", "Chocolate Chip", "DCCU", "DCP MT", "ERDL", "Tropentarn"};
+static constexpr int kMoreN = (int)(sizeof kMore / sizeof *kMore);
+
 static void Step() {
     if (GetTickCount64() < s_at) return;
     std::string camo = "Custom Camo";
@@ -143,10 +146,20 @@ static void Step() {
         }
         case 1: Capture("vest_custom"); Apply("CADPAT"); s_step = 10; s_at = GetTickCount64() + 3000; return;
         case 10: Capture("vest_cadpat"); Apply("Desert Tigerstripe"); s_step = 11; s_at = GetTickCount64() + 3000; return;
-        case 11: Capture("vest_desert_tigerstripe"); Apply("Multicam"); s_step = 2; s_at = GetTickCount64() + 3000; return;
+        case 11: Capture("vest_desert_tigerstripe"); Apply(kMore[0]); s_step = 20; s_at = GetTickCount64() + 3000; return;
         case 2: Capture("vest_multicam"); Apply("Flecktarn"); s_step = 3; s_at = GetTickCount64() + 3000; return;
         case 3: Capture("vest_flecktarn"); Apply(camo.c_str()); s_step = 4; s_at = GetTickCount64() + 2000; return;
         case 4: Log("DEV TEST COMPLETE"); s_step = 99; return;
+    }
+    // 20...: the 0.4.0 camos, one after another, then Multicam.
+    if (s_step >= 20 && s_step < 20 + kMoreN) {
+        int i = s_step - 20;
+        std::string f = std::string("vest_") + kMore[i];
+        for (auto& ch : f) ch = ch == ' ' ? '_' : (char)std::tolower((unsigned char)ch);
+        Capture(f);
+        Apply(i + 1 < kMoreN ? kMore[i + 1] : "Multicam");
+        s_step = i + 1 < kMoreN ? s_step + 1 : 2;
+        s_at = GetTickCount64() + 3000;
     }
 }
 
