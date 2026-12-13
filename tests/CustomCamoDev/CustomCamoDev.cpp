@@ -120,7 +120,7 @@ static void Capture(const std::string& file) {
     Log("SHOT {} (player bounds at {:.0f} {:.0f} {:.0f}, extent {:.0f} {:.0f} {:.0f})", file, o.x, o.y, o.z, ext.x, ext.y, ext.z);
 }
 
-static const char* kMore[] = {"Bariolage CE", "CADPAT AR", "CADPAT MT", "Chocolate Chip", "DCCU", "DCP MT", "ERDL", "Tropentarn"};
+static const char* kMore[] = {"Bariolage CE", "CADPAT AR", "CADPAT MT", "Chocolate Chip", "DCCU", "DCP MT", "ERDL", "Tropentarn", "Multitarn", "Schneetarn"};
 static constexpr int kMoreN = (int)(sizeof kMore / sizeof *kMore);
 
 static void Step() {
